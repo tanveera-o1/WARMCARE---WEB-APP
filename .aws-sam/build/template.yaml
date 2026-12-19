@@ -1,0 +1,584 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'WarmCare full AWS serverless stack: DynamoDB, S3, API Gateway HTTP API,
+  Lambda, SNS alerts, EventBridge daily digest, and Cognito JWT auth.
+
+  '
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Email that receives WarmCare alerts (new donations, urgent shortages,
+      errors). Leave empty to skip.
+Conditions:
+  HasAlertEmail:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: AlertEmail
+      - ''
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 10
+    Environment:
+      Variables:
+        TABLE_NAME:
+          Ref: WarmCareTable
+        UPLOADS_BUCKET:
+          Ref: DonationPhotosBucket
+        ALERTS_TOPIC_ARN:
+          Ref: WarmCareAlertsTopic
+Resources:
+  WarmCareTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: PK
+        AttributeType: S
+      - AttributeName: SK
+        AttributeType: S
+      - AttributeName: GSI1PK
+        AttributeType: S
+      - AttributeName: GSI1SK
+        AttributeType: S
+      - AttributeName: GSI2PK
+        AttributeType: S
+      - AttributeName: GSI2SK
+        AttributeType: S
+      KeySchema:
+      - AttributeName: PK
+        KeyType: HASH
+      - AttributeName: SK
+        KeyType: RANGE
+      GlobalSecondaryIndexes:
+      - IndexName: GSI1
+        KeySchema:
+        - AttributeName: GSI1PK
+          KeyType: HASH
+        - AttributeName: GSI1SK
+          KeyType: RANGE
+        Projection:
+          ProjectionType: ALL
+      - IndexName: GSI2
+        KeySchema:
+        - AttributeName: GSI2PK
+          KeyType: HASH
+        - AttributeName: GSI2SK
+          KeyType: RANGE
+        Projection:
+          ProjectionType: ALL
+  DonationPhotosBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+        - AllowedHeaders:
+          - '*'
+          AllowedMethods:
+          - GET
+          - PUT
+          AllowedOrigins:
+          - '*'
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: WebsiteBucket
+      PolicyDocument:
+        Statement:
+        - Effect: Allow
+          Principal: '*'
+          Action: s3:GetObject
+          Resource:
+            Fn::Sub: ${WebsiteBucket.Arn}/*
+  WarmCareAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: warmcare-winter-alerts
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: warmcare-users
+      UsernameAttributes:
+      - email
+      AutoVerifiedAttributes:
+      - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+      Schema:
+      - Name: email
+        Required: true
+        Mutable: true
+      - Name: name
+        Required: true
+        Mutable: true
+      - Name: role
+        AttributeDataType: String
+        Mutable: true
+        StringAttributeConstraints:
+          MinLength: '1'
+          MaxLength: '20'
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      ClientName: warmcare-web
+      GenerateSecret: false
+      ExplicitAuthFlows:
+      - ALLOW_USER_SRP_AUTH
+      - ALLOW_REFRESH_TOKEN_AUTH
+      ReadAttributes:
+      - email
+      - name
+      - custom:role
+      - email_verified
+      WriteAttributes:
+      - email
+      - name
+      - custom:role
+  GroupDonor:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      GroupName: DONOR
+  GroupNgo:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      GroupName: NGO
+  GroupShelter:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      GroupName: SHELTER
+  GroupVolunteer:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      GroupName: VOLUNTEER
+  GroupAdmin:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId:
+        Ref: UserPool
+      GroupName: ADMIN
+  PreSignUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: PreSignUpFunction
+      Handler: preSignUp.handler
+      Events:
+        Cognito:
+          Type: Cognito
+          Properties:
+            UserPool:
+              Ref: UserPool
+            Trigger: PreSignUp
+    Metadata:
+      SamResourceId: PreSignUpFunction
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: PostConfirmationFunction
+      Handler: postConfirmation.handler
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action: cognito-idp:AdminAddUserToGroup
+          Resource:
+            Fn::Sub: arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+      Events:
+        Cognito:
+          Type: Cognito
+          Properties:
+            UserPool:
+              Ref: UserPool
+            Trigger: PostConfirmation
+    Metadata:
+      SamResourceId: PostConfirmationFunction
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: warmcare-api-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+      - Name: FunctionName
+        Value:
+          Ref: DonationsFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: WarmCareAlertsTopic
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn:
+        Ref: WarmCareAlertsTopic
+      Protocol: email
+      Endpoint:
+        Ref: AlertEmail
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+        - '*'
+        AllowHeaders:
+        - Authorization
+        - Content-Type
+        AllowMethods:
+        - GET
+        - POST
+        - PATCH
+        - OPTIONS
+      Auth:
+        Authorizers:
+          CognitoAuthorizer:
+            JwtConfiguration:
+              issuer:
+                Fn::Sub: https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience:
+              - Ref: UserPoolClient
+            IdentitySource: $request.header.Authorization
+  PublicStatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: PublicStatsFunction
+      Handler: publicStats.handler
+      Policies:
+      - DynamoDBReadPolicy:
+          TableName:
+            Ref: WarmCareTable
+      Events:
+        GetPublicStats:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /public/stats
+            Method: GET
+    Metadata:
+      SamResourceId: PublicStatsFunction
+  DonationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: DonationsFunction
+      Handler: donations.handler
+      Policies:
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: WarmCareTable
+      - S3CrudPolicy:
+          BucketName:
+            Ref: DonationPhotosBucket
+      - SNSPublishMessagePolicy:
+          TopicName:
+            Fn::GetAtt:
+            - WarmCareAlertsTopic
+            - TopicName
+      Events:
+        ListDonations:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        CreateDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ReviewDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations/{id}/review
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AllocateDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations/{id}/allocate
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ClaimDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations/{id}/claim
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        DeliverDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations/{id}/deliver
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ConfirmDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /donations/{id}/confirm
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ListInventory:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /inventory
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        PresignUpload:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /uploads/presign
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+    Metadata:
+      SamResourceId: DonationsFunction
+  OrganizationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: OrganizationsFunction
+      Handler: organizations.handler
+      Policies:
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: WarmCareTable
+      - SNSPublishMessagePolicy:
+          TopicName:
+            Fn::GetAtt:
+            - WarmCareAlertsTopic
+            - TopicName
+      Events:
+        Me:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /me
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        UpdateMyOrg:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /me/org
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        Needs:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /needs
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        CreateRequirement:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /requirements
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        UpdateRequirement:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /requirements/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        CreateCampaign:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /campaigns
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        UpdateCampaign:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /campaigns/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        CreateIssue:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /issues
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ListIssues:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /issues
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ResolveIssue:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /issues/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminUsers:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /admin/users
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminUpdateUser:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /admin/users/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+    Metadata:
+      SamResourceId: OrganizationsFunction
+  MatchingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: MatchingFunction
+      Handler: matching.handler
+      Events:
+        MatchDonation:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: HttpApi
+            Path: /matching/score
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+    Metadata:
+      SamResourceId: MatchingFunction
+  DailyDigestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: DailyDigestFunction
+      Handler: digest.handler
+      Policies:
+      - DynamoDBReadPolicy:
+          TableName:
+            Ref: WarmCareTable
+      - SNSPublishMessagePolicy:
+          TopicName:
+            Fn::GetAtt:
+            - WarmCareAlertsTopic
+            - TopicName
+      Events:
+        DailySchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 day)
+    Metadata:
+      SamResourceId: DailyDigestFunction
+Outputs:
+  UserPoolId:
+    Description: put in VITE_COGNITO_USER_POOL_ID
+    Value:
+      Ref: UserPool
+  UserPoolClientId:
+    Description: put in VITE_COGNITO_CLIENT_ID
+    Value:
+      Ref: UserPoolClient
+  ApiUrl:
+    Description: API Gateway HTTP API endpoint (put in VITE_API_URL)
+    Value:
+      Fn::Sub: https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  WebsiteBucketName:
+    Description: S3 bucket for npm run build dist/ upload
+    Value:
+      Ref: WebsiteBucket
+  PhotosBucketName:
+    Value:
+      Ref: DonationPhotosBucket
+  TableName:
+    Value:
+      Ref: WarmCareTable
+  AlertsTopicArn:
+    Value:
+      Ref: WarmCareAlertsTopic
