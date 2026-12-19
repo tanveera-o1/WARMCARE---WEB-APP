@@ -6,8 +6,11 @@ WarmCare is a serverless platform that brings **Donors, NGOs, Shelters, Voluntee
 
 From donating winter essentials to tracking shelter requirements and managing deliveries, WarmCare makes every contribution count.
 
-**[Live Demo](https://warmcare-nx1uhl.amplify.app) · [GitHub Repository](https://github.com/tanveera-o1/WARMCARE---WEB-APP)**
-
+<!-- **[Live Demo](https://warmcare-nx1uhl.amplify.app) · [GitHub Repository](https://github.com/tanveera-o1/WARMCARE---WEB-APP)** -->
+- **Live Demo:** https://warmcare-nx1uhl.amplify.app
+- **Repository:** https://github.com/tanveera-o1/WARMCARE---WEB-APP
+- **Region:** `ap-south-1` (Asia Pacific – Mumbai)
+  
 ---
 
 ## What Makes WarmCare Special?
