@@ -1,40 +1,65 @@
 # WarmCare — Winter Relief & Donation Coordination Platform
 
-**WarmCare** is a serverless, full-stack web application built on AWS that connects **Donors**, **NGOs**, **Shelters**, **Volunteers**, and **Admins** on a single platform to coordinate winter essentials (blankets, jackets, sweaters, socks, gloves, scarves) with real-time stock tracking, role-based access control, and transparent status transitions.
+*Turning winter struggles into warmth, one donation at a time.*
 
-- **Live Demo:** https://warmcare-nx1uhl.amplify.app
-- **Repository:** https://github.com/tanveera-o1/WARMCARE---WEB-APP
-- **Region:** `ap-south-1` (Asia Pacific – Mumbai)
+WarmCare is a serverless platform that brings **Donors, NGOs, Shelters, Volunteers, and Admins** together to make winter donations more organized, accessible, and transparent.
+
+From donating winter essentials to tracking shelter requirements and managing deliveries, WarmCare makes every contribution count.
+
+**[Live Demo](https://warmcare-nx1uhl.amplify.app) · [GitHub Repository](https://github.com/tanveera-o1/WARMCARE---WEB-APP)**
 
 ---
 
-## Features by Role
+## What Makes WarmCare Special?
+
+- **Easy Donations:** Donate blankets, jackets, sweaters, socks, gloves, scarves, and other winter essentials.
+- **Real-Time Tracking:** Follow donation progress and stock availability.
+- **Smart Matching:** Connect donations with shelter requirements.
+- **Urgent Requirements:** Shelters can highlight critical needs (`CRITICAL`, `HIGH`, `MEDIUM`).
+- **Transparent Management:** Track donations and manage activities through role-based dashboards.
+- **Secure Access:** Dedicated permissions for every user role.
+
+---
+
+## Platform Roles
 
 | Role | Capabilities |
 | :--- | :--- |
-| **Donor** | Browse verified shelters & NGO campaigns, submit winter item donations, and track donation status. |
-| **Shelter** | Manage shelter profile & location, post urgent winter requirements (`CRITICAL`, `HIGH`, `MEDIUM`), and toggle requirement status (`OPEN` / `CLOSED`). |
-| **NGO** | Manage organization profile, launch and manage donation campaigns with target items and deadlines. |
-| **Volunteer** | View assigned pickups/deliveries and update fulfillment progress. |
-| **Admin** | Verify or suspend organizations/users, view all users & donations, resolve reported issues, and oversee platform integrity. |
+| Donor | Donate winter essentials and track contributions. |
+| Shelter | Post urgent requirements and manage inventory. |
+| NGO | Organize campaigns and manage donations. |
+| Volunteer | Handle pickups, deliveries, and fulfillment. |
+| Admin | Verify users, monitor donations, and manage the platform. |
 
 ---
 
-## Architecture & AWS Services
+## AWS Architecture
 
-WarmCare uses a fully serverless AWS architecture defined as Infrastructure as Code via **AWS SAM (`aws/template.yaml`)**:
+Built using a **serverless AWS architecture** designed for scalability, reliability, and efficient resource management. Infrastructure is managed using **AWS SAM (Infrastructure as Code)**.
 
-- **AWS Amplify Hosting** — Serves the frontend web application (`warmcare-nx1uhl.amplify.app`).
-- **Amazon Cognito** — User authentication and role-based user groups (`DONOR`, `NGO`, `SHELTER`, `VOLUNTEER`, `ADMIN`) with `PreSignUp` and `PostConfirmation` Lambda triggers.
-- **Amazon API Gateway (HTTP API)** — Exposes REST endpoints routed to backend Lambda functions.
-- **AWS Lambda (Node.js 22)** — Serverless business logic:
-  - `DonationsFunction` — Donation lifecycle & atomic stock transitions
-  - `OrganizationsFunction` — Profiles, shelter requirements, campaigns, issues, and admin verification actions
-  - `MatchingFunction` — Matching donations to shelter needs
-  - `PublicStatsFunction` — Public impact & inventory metrics
-  - `DailyDigestFunction` — Scheduled digest notifications
-- **Amazon DynamoDB** — Single-table design (`WarmCareMain`) using `PK` / `SK` composite keys with `GSI1` and `GSI2` indexes. Every donation status change uses **DynamoDB Transactions (`TransactWriteCommand`)** so donation status, stock counts, and stock movement history succeed or roll back atomically.
-- **Amazon CloudWatch** — Centralized logging and debugging for all Lambda executions.
+| AWS Service | Purpose |
+| :--- | :--- |
+| AWS Amplify | Frontend hosting |
+| Amazon Cognito | Authentication and role management |
+| Amazon API Gateway | Backend API endpoints |
+| AWS Lambda | Serverless business logic |
+| Amazon DynamoDB | Database and transactional stock management |
+| Amazon CloudWatch | Logging and monitoring |
+
+> **Technical Highlight:** DynamoDB Transactions ensure donation status, stock counts, and stock movement history remain consistent during updates.
+
+---
+
+## Tech Stack
+
+| Category | Technologies |
+| :--- | :--- |
+| Frontend | React, JavaScript, CSS |
+| Backend | Node.js 22, AWS Lambda |
+| Database | Amazon DynamoDB |
+| Authentication | Amazon Cognito |
+| Cloud & Deployment | AWS Amplify, API Gateway, AWS SAM |
+| Monitoring | Amazon CloudWatch |
 
 ---
 
@@ -43,27 +68,45 @@ WarmCare uses a fully serverless AWS architecture defined as Infrastructure as C
 ```text
 warmcare-web-app/
 ├── aws/
-│   └── template.yaml          # AWS SAM / CloudFormation stack definition
+│   └── template.yaml
 ├── lambda/
 │   └── api/
 │       └── lib/
-│           ├── db.mjs         # DynamoDB DocumentClient helpers & transactional updates
-│           ├── orgs.mjs       # Profiles, requirements, campaigns, issues & admin routes
-│           ├── rules.mjs      # Validation, categories & stock delta rules
-│           ├── http.mjs       # Response helpers & auth parsing
-│           └── router.mjs     # Donation & matching routes
+│           ├── db.mjs
+│           ├── orgs.mjs
+│           ├── rules.mjs
+│           ├── http.mjs
+│           └── router.mjs
 └── README.md
+```
 
 ---
 
-## Local Build & Deployment
+## Run & Deploy
 
 ### Prerequisites
 - Node.js 22+
 - AWS CLI configured with credentials
 - AWS SAM CLI
 
-### Deploy Backend (SAM)
+### Deploy Backend
+
 ```bash
 sam build -t aws/template.yaml
+
 sam deploy --stack-name warmcare --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM
+```
+
+---
+
+## Live Application
+
+**[Explore WarmCare →](https://warmcare-nx1uhl.amplify.app)**
+
+---
+
+## Created By
+
+**Tanvira Husen Shaikh**
+
+*Building technology that creates real-world impact.*
