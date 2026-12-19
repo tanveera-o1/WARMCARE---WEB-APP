@@ -71,19 +71,74 @@ Built using a **serverless AWS architecture** designed for scalability, reliabil
 ```text
 warmcare-web-app/
 ├── aws/
-│   └── template.yaml
+│   └── template.yaml            # AWS SAM / CloudFormation stack definition
 ├── lambda/
 │   └── api/
 │       └── lib/
-│           ├── db.mjs
-│           ├── orgs.mjs
-│           ├── rules.mjs
-│           ├── http.mjs
-│           └── router.mjs
+│           ├── db.mjs           # DynamoDB DocumentClient helpers & transactions
+│           ├── orgs.mjs         # Profiles, requirements, campaigns, issues & admin routes
+│           ├── rules.mjs        # Validation, categories & stock delta rules
+│           ├── http.mjs         # HTTP response helpers & auth parsing
+│           └── router.mjs       # Donation & matching API routes
+├── scripts/
+│   ├── create-admin.ps1         # Script to seed the admin Cognito user
+│   ├── deploy.ps1               # Windows deployment script
+│   ├── deploy.sh                # Unix deployment script
+│   ├── e2e-entry.js             # End-to-end test entry point
+│   └── e2e-wiring.mjs           # End-to-end wiring checks
+├── src/
+│   ├── App.jsx                  # Main React router & app entry
+│   ├── main.jsx                 # React DOM bootstrap
+│   ├── index.css                # Tailwind & global styles
+│   ├── demoData.js              # Sample/fallback demo data
+│   ├── components/
+│   │   ├── auth/
+│   │   │   ├── AuthShell.jsx    # Shared layout for login/register
+│   │   │   └── ProtectedRoute.jsx # Role-based route guard
+│   │   ├── landing/
+│   │   │   └── Landing.jsx      # Public landing page
+│   │   └── ui/
+│   │       ├── Badge.jsx
+│   │       ├── DonationTimeline.jsx
+│   │       ├── EmptyState.jsx
+│   │       ├── IssueModal.jsx
+│   │       ├── LiveNeedsMap.jsx
+│   │       ├── Logo.jsx
+│   │       ├── Modal.jsx
+│   │       ├── PhotoPicker.jsx
+│   │       └── StatCard.jsx
+│   ├── config/
+│   │   ├── catalog.js           # Winter item categories
+│   │   ├── env.js               # Environment configuration
+│   │   └── roles.js             # Role definitions & permissions
+│   ├── context/
+│   │   └── AuthContext.jsx      # Global auth state provider
+│   ├── layouts/
+│   │   └── DashboardLayout.jsx  # Sidebar & header shell for dashboards
+│   ├── pages/
+│   │   ├── Login.jsx
+│   │   ├── Register.jsx
+│   │   └── dashboards/
+│   │       ├── AdminViews.jsx
+│   │       ├── DonorViews.jsx
+│   │       ├── NgoViews.jsx
+│   │       ├── OrgProfile.jsx
+│   │       ├── RolePage.jsx
+│   │       ├── ShelterViews.jsx
+│   │       └── VolunteerViews.jsx
+│   ├── services/
+│   │   ├── api.js               # API Gateway client
+│   │   ├── stats.js             # Public stats service
+│   │   ├── store.js             # App state / data store
+│   │   └── auth/
+│   │       ├── cognitoAuth.js   # Amazon Cognito integration
+│   │       ├── index.js
+│   │       └── mockAuth.js      # Local mock auth fallback
+│   └── utils/
+│       ├── geocode.js           # Location & mapping helpers
+│       └── validators.js        # Form & input validation
 └── README.md
 ```
-
----
 
 ## Run & Deploy
 
