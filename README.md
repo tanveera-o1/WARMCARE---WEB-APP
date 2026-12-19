@@ -53,3 +53,17 @@ warmcare-web-app/
 │           ├── http.mjs       # Response helpers & auth parsing
 │           └── router.mjs     # Donation & matching routes
 └── README.md
+
+---
+
+## Local Build & Deployment
+
+### Prerequisites
+- Node.js 22+
+- AWS CLI configured with credentials
+- AWS SAM CLI
+
+### Deploy Backend (SAM)
+```bash
+sam build -t aws/template.yaml
+sam deploy --stack-name warmcare --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM
