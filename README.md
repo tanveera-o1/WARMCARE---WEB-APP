@@ -7,8 +7,12 @@ WarmCare is a serverless platform that brings **Donors, NGOs, Shelters, Voluntee
 From donating winter essentials to tracking shelter requirements and managing deliveries, WarmCare makes every contribution count.
 
 <!-- **[Live Demo](https://warmcare-nx1uhl.amplify.app) · [GitHub Repository](https://github.com/tanveera-o1/WARMCARE---WEB-APP)** -->
-- **Live Demo:** https://warmcare-nx1uhl.amplify.app
-  
+---
+
+## Live Application
+
+**[Explore WarmCare →](https://warmcare-nx1uhl.amplify.app)**
+
 ---
 
 ## What Makes WarmCare Special?
@@ -137,7 +141,7 @@ warmcare-web-app/
 │       └── validators.js        # Form & input validation
 └── README.md
 ```
-
+<!-- 
 ## Run & Deploy
 
 ### Prerequisites
@@ -151,15 +155,10 @@ warmcare-web-app/
 sam build -t aws/template.yaml
 
 sam deploy --stack-name warmcare --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM
-```
+``` -->
 
----
+---  
 
-## Live Application
-
-**[Explore WarmCare →](https://warmcare-nx1uhl.amplify.app)**
-
----
 
 ## Created By
 
