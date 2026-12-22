@@ -8,8 +8,6 @@ From donating winter essentials to tracking shelter requirements and managing de
 
 <!-- **[Live Demo](https://warmcare-nx1uhl.amplify.app) · [GitHub Repository](https://github.com/tanveera-o1/WARMCARE---WEB-APP)** -->
 - **Live Demo:** https://warmcare-nx1uhl.amplify.app
-- **Repository:** https://github.com/tanveera-o1/WARMCARE---WEB-APP
-- **Region:** `ap-south-1` (Asia Pacific – Mumbai)
   
 ---
 
